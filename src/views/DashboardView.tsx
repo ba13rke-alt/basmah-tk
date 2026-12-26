@@ -45,15 +45,32 @@ const ACCENT_HEX: Record<string, string> = {
   amber: '#D97706',
 };
 
-const WEEKDAYS_LATIN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_BY_LANG: Record<string, string[]> = {
+  ar: ARABIC_WEEKDAYS.map((w) => w.short),
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  ur: ['اتوار', 'پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ'],
+  fr: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
+  es: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
+  hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+};
+
+const DURATION_UNITS: Record<string, { h: string; m: string }> = {
+  ar: { h: 'س', m: 'د' },
+  en: { h: 'h', m: 'm' },
+  ur: { h: 'گھنٹے', m: 'منٹ' },
+  fr: { h: 'h', m: 'min' },
+  es: { h: 'h', m: 'min' },
+  hi: { h: 'घं', m: 'मि' },
+};
 
 function formatDuration(minutes: number, lang: string): string {
-  if (lang === 'ar' || lang === 'ur') return formatMinutesAr(minutes);
+  if (lang === 'ar') return formatMinutesAr(minutes);
+  const units = DURATION_UNITS[lang] || DURATION_UNITS.en;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
+  if (h === 0) return `${m}${units.m}`;
+  if (m === 0) return `${h}${units.h}`;
+  return `${h}${units.h} ${m}${units.m}`;
 }
 
 interface DashboardViewProps {
@@ -134,10 +151,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     for (let i = 6; i >= 0; i--) {
       const d = addDays(today, -i);
       const dayIdx = getWeekdayIndex(d);
-      const dayShort =
-        lang === 'ar'
-          ? ARABIC_WEEKDAYS[dayIdx]?.short || d.slice(5)
-          : WEEKDAYS_LATIN[dayIdx] || d.slice(5);
+      const dayList = WEEKDAYS_BY_LANG[lang] || WEEKDAYS_BY_LANG.en;
+      const dayShort = dayList[dayIdx] || d.slice(5);
       const recs = weeklyRecords.filter((r) => r.workDate === d);
       days.push({
         date: d,

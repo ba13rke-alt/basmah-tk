@@ -8,6 +8,7 @@ import {
   type LanguageMeta,
   type Translations,
 } from './i18n';
+import { installDomTranslator } from './domTranslator';
 
 export type ThemeMode = 'light' | 'dark';
 export type AccentColor = 'violet' | 'ocean' | 'cyan' | 'emerald' | 'rose' | 'amber';
@@ -150,6 +151,10 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     applyAppearanceToDom(active);
   }, [active]);
+
+  useEffect(() => {
+    return installDomTranslator(active.language);
+  }, [active.language]);
 
   const previewSettings = useCallback((next: AppearanceSettings) => {
     setActive(next);

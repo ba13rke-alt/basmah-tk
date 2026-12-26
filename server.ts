@@ -488,6 +488,15 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     res.status(400).type('text/plain').send('BAD_REQUEST');
     return;
   }
+  // Allow Vite dev middleware to serve public Firebase web config when imported as an ES module
+  if (
+    !IS_PROD &&
+    reqPath === '/firebase-applet-config.json' &&
+    Object.prototype.hasOwnProperty.call(req.query, 'import')
+  ) {
+    next();
+    return;
+  }
   if (
     BLOCKED_STATIC_PATHS.has(reqPath) ||
     reqPath.startsWith('/.data') ||

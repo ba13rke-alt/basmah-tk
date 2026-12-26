@@ -311,7 +311,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="w-full flex items-center justify-center gap-2 px-3 py-2 app-radius-btn text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-soft)] hover:opacity-90 transition-opacity cursor-pointer"
               >
                 <Lock className="h-3.5 w-3.5" />
-                {dir === 'rtl' ? 'قفل التطبيق بالبصمة' : 'Lock with Biometrics'}
+                قفل التطبيق بالبصمة
               </button>
             )}
             <button
@@ -645,7 +645,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     >
                       <Lock className="h-4 w-4 shrink-0" />
                       <span className="text-xs font-semibold">
-                        {dir === 'rtl' ? 'قفل التطبيق بالبصمة (دخول سريع)' : 'Lock with Biometrics'}
+                        قفل التطبيق بالبصمة (دخول سريع)
                       </span>
                     </button>
                   )}
@@ -693,12 +693,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-base font-bold text-[var(--text-primary)]">
-                      {dir === 'rtl' ? 'قفل التطبيق أم خروج كامل؟' : 'Lock app or sign out?'}
+                      قفل التطبيق أم خروج كامل؟
                     </h3>
                     <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {dir === 'rtl'
-                        ? 'للدخول لاحقاً بالبصمة فوراً دون اختيار حساب Google، اختر «قفل بالبصمة».'
-                        : 'To reopen instantly with biometrics without choosing a Google account, lock the app instead.'}
+                      للدخول لاحقاً بالبصمة فوراً دون اختيار حساب Google، اختر «قفل بالبصمة».
                     </p>
                   </div>
                 </div>
@@ -713,7 +711,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     className="w-full h-11 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Lock className="h-4 w-4" />
-                    {dir === 'rtl' ? 'قفل بالبصمة (دخول سريع لاحقاً)' : 'Lock with Biometrics'}
+                    قفل بالبصمة (دخول سريع لاحقاً)
                   </button>
 
                   <button
@@ -725,7 +723,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     className="w-full h-11 rounded-2xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" />
-                    {dir === 'rtl' ? 'خروج كامل من حساب Google' : 'Full Google Sign Out'}
+                    خروج كامل من حساب Google
                   </button>
 
                   <button
@@ -733,7 +731,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     onClick={() => setExitModalOpen(false)}
                     className="w-full h-9 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
-                    {dir === 'rtl' ? 'إلغاء' : 'Cancel'}
+                    إلغاء
                   </button>
                 </div>
               </motion.div>

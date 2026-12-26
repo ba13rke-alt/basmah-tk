@@ -640,7 +640,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                       className="absolute inset-0 -z-10 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-sm"
                     />
                   )}
-                  {dir === 'rtl' ? 'موظف' : 'Employee'}
+                  موظف
                 </button>
                 <button
                   type="button"
@@ -835,11 +835,9 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                         </div>
                         <div className="text-xs leading-relaxed text-[var(--text-secondary)]">
                           <div className="font-bold text-[var(--text-primary)] mb-0.5">
-                            {dir === 'rtl' ? 'دخول خاص بالموظفين فقط' : 'Dedicated Employee Sign-In'}
+                            دخول خاص بالموظفين فقط
                           </div>
-                          {dir === 'rtl'
-                            ? 'أدخل رمز الشركة الذي أرسله لك صاحب العمل، ثم سجّل الدخول بنفس البريد الإلكتروني المضاف في بياناتك.'
-                            : 'Enter your company code, then sign in with the exact Google email added by your employer.'}
+                          أدخل رمز الشركة الذي أرسله لك صاحب العمل، ثم سجّل الدخول بنفس البريد الإلكتروني المضاف في بياناتك.
                         </div>
                       </div>
 
@@ -848,7 +846,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                           htmlFor="emp-org-code"
                           className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5"
                         >
-                          {dir === 'rtl' ? 'رمز الشركة (إنجليزي) *' : 'Company code *'}
+                          رمز الشركة (إنجليزي) *
                         </label>
                         <input
                           id="emp-org-code"
@@ -1198,7 +1196,7 @@ export const AuthOnboarding: React.FC<AuthOnboardingProps> = ({
                   className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-text)] transition-colors cursor-pointer"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>{dir === 'rtl' ? 'دخول الإدارة' : 'Admin Portal'}</span>
+                  <span>دخول الإدارة</span>
                 </button>
               )}
             </div>
