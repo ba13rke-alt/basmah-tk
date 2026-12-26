@@ -1,0 +1,806 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Core Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPlatformAdmin() {
+      return isVerified() && request.auth.token.email == 'ba10rke@gmail.com';
+    }
+
+    function isOrgMember(orgId) {
+      return isVerified() && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isOrgWriter(orgId) {
+      return isVerified() && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role in ['owner', 'hr_admin'];
+    }
+
+    function isOrgOwner(orgId) {
+      return isVerified() && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    function isOrgStaff(orgId) {
+      return isVerified() && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role in ['owner', 'hr_admin', 'viewer'];
+    }
+
+    function isOrgEmployee(orgId) {
+      return isVerified() && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'employee';
+    }
+
+    function getMemberEmployeeId(orgId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.employeeId;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidTimeHHMM(val) {
+      return val is string && val.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function emailToKey(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'organizationId', 'role', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isOptionalString(data, 'organizationId', 128)
+        && data.role in ['owner', 'hr_admin', 'viewer', 'employee', 'none']
+        && data.notificationsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlan(data) {
+      return data.keys().hasAll(['name', 'code', 'priceMonthly', 'currency', 'maxEmployees', 'maxDevices', 'durationDays', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'code', 'priceMonthly', 'currency', 'maxEmployees', 'maxDevices', 'durationDays', 'description', 'isActive', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 40 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.priceMonthly is number && data.priceMonthly >= 0 && data.priceMonthly <= 1000000
+        && data.currency is string && data.currency.size() >= 2 && data.currency.size() <= 10
+        && data.maxEmployees is number && data.maxEmployees >= 1 && data.maxEmployees <= 100000
+        && data.maxDevices is number && data.maxDevices >= 1 && data.maxDevices <= 5000
+        && data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 3650
+        && isOptionalString(data, 'description', 300)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll(['name', 'code', 'timezone', 'ownerId', 'ownerEmail', 'planId', 'planName', 'maxEmployees', 'maxDevices', 'subscriptionStatus', 'subscriptionEndsAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'code', 'industry', 'timezone', 'ownerId', 'ownerEmail', 'contactPhone', 'planId', 'planName', 'maxEmployees', 'maxDevices', 'subscriptionStatus', 'subscriptionEndsAt', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 40 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && isOptionalString(data, 'industry', 80)
+        && isOptionalString(data, 'contactPhone', 30)
+        && data.timezone is string && data.timezone.size() >= 2 && data.timezone.size() <= 64
+        && isValidId(data.ownerId)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 180
+        && data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 64
+        && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 80
+        && data.maxEmployees is number && data.maxEmployees >= 1 && data.maxEmployees <= 100000
+        && data.maxDevices is number && data.maxDevices >= 1 && data.maxDevices <= 5000
+        && data.subscriptionStatus in ['pending', 'trial', 'active', 'expired', 'suspended']
+        && data.subscriptionEndsAt is string && data.subscriptionEndsAt.size() >= 10 && data.subscriptionEndsAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrgMember(data) {
+      return data.keys().hasAll(['userId', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'email', 'displayName', 'role', 'status', 'employeeId', 'employeeCode', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['owner', 'hr_admin', 'viewer', 'employee']
+        && data.status in ['active', 'revoked']
+        && isOptionalString(data, 'employeeId', 128)
+        && isOptionalString(data, 'employeeCode', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['name', 'code', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'code', 'managerName', 'description', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 32 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && isOptionalString(data, 'managerName', 100)
+        && isOptionalString(data, 'description', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShift(data) {
+      return data.keys().hasAll(['name', 'mode', 'period1Start', 'period1End', 'crossesMidnight', 'graceMinutes', 'earlyLeaveToleranceMinutes', 'overtimeAfterMinutes', 'deductGraceFromLate', 'dedupeMinutes', 'workDays', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'mode', 'period1Start', 'period1End', 'period2Start', 'period2End', 'crossesMidnight', 'graceMinutes', 'earlyLeaveToleranceMinutes', 'overtimeAfterMinutes', 'deductGraceFromLate', 'dedupeMinutes', 'workDays', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.mode in ['single', 'split']
+        && isValidTimeHHMM(data.period1Start)
+        && isValidTimeHHMM(data.period1End)
+        && (!('period2Start' in data) || data.period2Start == '' || isValidTimeHHMM(data.period2Start))
+        && (!('period2End' in data) || data.period2End == '' || isValidTimeHHMM(data.period2End))
+        && data.crossesMidnight is bool
+        && data.graceMinutes is number && data.graceMinutes >= 0 && data.graceMinutes <= 180
+        && data.earlyLeaveToleranceMinutes is number && data.earlyLeaveToleranceMinutes >= 0 && data.earlyLeaveToleranceMinutes <= 180
+        && data.overtimeAfterMinutes is number && data.overtimeAfterMinutes >= 0 && data.overtimeAfterMinutes <= 240
+        && data.deductGraceFromLate is bool
+        && data.dedupeMinutes is number && data.dedupeMinutes >= 0 && data.dedupeMinutes <= 30
+        && data.workDays is list && data.workDays.size() >= 1 && data.workDays.size() <= 7
+        && data.workDays[0] is int && data.workDays[0] >= 0 && data.workDays[0] <= 6
+        && data.workDays.hasOnly([0, 1, 2, 3, 4, 5, 6])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['employeeCode', 'fullName', 'departmentId', 'shiftId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['employeeCode', 'deviceUserId', 'fullName', 'departmentId', 'shiftId', 'geofenceId', 'jobTitle', 'phone', 'email', 'hireDate', 'status', 'createdAt', 'updatedAt'])
+        && data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 40 && data.employeeCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && isOptionalString(data, 'deviceUserId', 40)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.departmentId is string && data.departmentId.size() <= 128
+        && data.shiftId is string && data.shiftId.size() <= 128
+        && isOptionalString(data, 'geofenceId', 128)
+        && isOptionalString(data, 'jobTitle', 100)
+        && isOptionalString(data, 'phone', 30)
+        && isOptionalString(data, 'email', 180)
+        && isOptionalString(data, 'hireDate', 20)
+        && data.status in ['active', 'inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendancePunch(data) {
+      return data.keys().hasAll(['employeeId', 'employeeCode', 'localDateTime', 'localDate', 'punchTime', 'punchType', 'source', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['employeeId', 'employeeCode', 'deviceUserId', 'localDateTime', 'localDate', 'punchTime', 'punchType', 'source', 'deviceSerial', 'importBatchId', 'note', 'latitude', 'longitude', 'distanceMeters', 'geofenceName', 'createdBy', 'createdAt'])
+        && isValidId(data.employeeId)
+        && data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 40
+        && isOptionalString(data, 'deviceUserId', 40)
+        && data.localDateTime is string && data.localDateTime.size() >= 16 && data.localDateTime.size() <= 19
+        && isValidDateStr(data.localDate)
+        && data.punchTime is string && data.punchTime.matches('^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$')
+        && data.punchType in ['check_in', 'check_out', 'auto']
+        && data.source in ['zkteco_import', 'manual', 'correction', 'mobile_gps']
+        && isOptionalString(data, 'deviceSerial', 80)
+        && isOptionalString(data, 'importBatchId', 128)
+        && isOptionalString(data, 'note', 250)
+        && isOptionalNumber(data, 'latitude', -90, 90)
+        && isOptionalNumber(data, 'longitude', -180, 180)
+        && isOptionalNumber(data, 'distanceMeters', 0, 50000000)
+        && isOptionalString(data, 'geofenceName', 100)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll(['employeeId', 'employeeName', 'employeeCode', 'departmentId', 'shiftId', 'workDate', 'isOvernight', 'scheduledMinutes', 'workedMinutes', 'lateMinutes', 'earlyLeaveMinutes', 'overtimeMinutes', 'status', 'isCorrected', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['employeeId', 'employeeName', 'employeeCode', 'departmentId', 'shiftId', 'shiftName', 'workDate', 'isOvernight', 'period1In', 'period1Out', 'period2In', 'period2Out', 'scheduledMinutes', 'workedMinutes', 'lateMinutes', 'earlyLeaveMinutes', 'overtimeMinutes', 'status', 'isCorrected', 'correctionReason', 'correctedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 40
+        && data.departmentId is string && data.departmentId.size() <= 128
+        && data.shiftId is string && data.shiftId.size() <= 128
+        && isOptionalString(data, 'shiftName', 100)
+        && isValidDateStr(data.workDate)
+        && data.isOvernight is bool
+        && isOptionalString(data, 'period1In', 24)
+        && isOptionalString(data, 'period1Out', 24)
+        && isOptionalString(data, 'period2In', 24)
+        && isOptionalString(data, 'period2Out', 24)
+        && data.scheduledMinutes is number && data.scheduledMinutes >= 0 && data.scheduledMinutes <= 1440
+        && data.workedMinutes is number && data.workedMinutes >= 0 && data.workedMinutes <= 1440
+        && data.lateMinutes is number && data.lateMinutes >= 0 && data.lateMinutes <= 1440
+        && data.earlyLeaveMinutes is number && data.earlyLeaveMinutes >= 0 && data.earlyLeaveMinutes <= 1440
+        && data.overtimeMinutes is number && data.overtimeMinutes >= 0 && data.overtimeMinutes <= 1440
+        && data.status in ['present', 'late', 'absent', 'incomplete', 'off_day', 'corrected']
+        && data.isCorrected is bool
+        && isOptionalString(data, 'correctionReason', 300)
+        && isOptionalString(data, 'correctedBy', 180)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDevice(data) {
+      return data.keys().hasAll(['name', 'model', 'serialNumber', 'protocol', 'integrationStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'brand', 'model', 'serialNumber', 'ipAddress', 'port', 'location', 'protocol', 'integrationStatus', 'lastSyncAt', 'lastSyncSource', 'notes', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && isOptionalString(data, 'brand', 60)
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 80 && data.serialNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && isOptionalString(data, 'ipAddress', 80)
+        && (!('port' in data) || (data.port is number && data.port >= 1 && data.port <= 65535))
+        && isOptionalString(data, 'location', 120)
+        && data.protocol in ['file_import_only', 'zkteco_push_adms', 'zkteco_tcp_bridge']
+        && data.integrationStatus in ['file_import_only', 'pending_hardware_test', 'agent_required']
+        && isOptionalString(data, 'lastSyncAt', 40)
+        && isOptionalString(data, 'lastSyncSource', 60)
+        && isOptionalString(data, 'notes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImportBatch(data) {
+      return data.keys().hasAll(['fileName', 'totalRows', 'newCount', 'duplicateCount', 'unmatchedCount', 'errorCount', 'importedBy', 'createdAt'])
+        && data.keys().hasOnly(['fileName', 'totalRows', 'newCount', 'duplicateCount', 'unmatchedCount', 'errorCount', 'deviceSerial', 'importedBy', 'createdAt'])
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.totalRows is number && data.totalRows >= 0 && data.totalRows <= 50000
+        && data.newCount is number && data.newCount >= 0 && data.newCount <= 50000
+        && data.duplicateCount is number && data.duplicateCount >= 0 && data.duplicateCount <= 50000
+        && data.unmatchedCount is number && data.unmatchedCount >= 0 && data.unmatchedCount <= 50000
+        && data.errorCount is number && data.errorCount >= 0 && data.errorCount <= 50000
+        && isOptionalString(data, 'deviceSerial', 80)
+        && isValidId(data.importedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'entityType', 'entityId', 'summary', 'performedBy', 'createdAt'])
+        && data.keys().hasOnly(['action', 'entityType', 'entityId', 'summary', 'reason', 'performedBy', 'performedByEmail', 'createdAt'])
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 60
+        && data.entityType is string && data.entityType.size() >= 2 && data.entityType.size() <= 60
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 240
+        && isOptionalString(data, 'reason', 300)
+        && isValidId(data.performedBy)
+        && isOptionalString(data, 'performedByEmail', 180)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrgCode(data) {
+      return data.keys().hasAll(['orgId', 'orgName', 'code', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'orgName', 'code', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.orgName is string && data.orgName.size() >= 2 && data.orgName.size() <= 140
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 40 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeInvite(data) {
+      return data.keys().hasAll(['orgId', 'employeeId', 'employeeCode', 'fullName', 'email', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'employeeId', 'employeeCode', 'fullName', 'email', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.employeeId)
+        && data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 40
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.status in ['active', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGeofence(data) {
+      return data.keys().hasAll(['name', 'latitude', 'longitude', 'radiusMeters', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'latitude', 'longitude', 'radiusMeters', 'addressNote', 'isActive', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && data.radiusMeters is number && data.radiusMeters >= 20 && data.radiusMeters <= 5000
+        && isOptionalString(data, 'addressNote', 200)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCorrectionRequest(data) {
+      return data.keys().hasAll(['employeeId', 'employeeName', 'employeeCode', 'workDate', 'requestedTime', 'punchType', 'reason', 'isOfflineSubmission', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['employeeId', 'employeeName', 'employeeCode', 'workDate', 'requestedTime', 'punchType', 'reason', 'isOfflineSubmission', 'latitude', 'longitude', 'distanceMeters', 'status', 'ownerNote', 'reviewedBy', 'reviewedAt', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 40
+        && isValidDateStr(data.workDate)
+        && isValidTimeHHMM(data.requestedTime)
+        && data.punchType in ['check_in', 'check_out']
+        && data.reason is string && data.reason.size() >= 4 && data.reason.size() <= 300
+        && data.isOfflineSubmission is bool
+        && isOptionalNumber(data, 'latitude', -90, 90)
+        && isOptionalNumber(data, 'longitude', -180, 180)
+        && isOptionalNumber(data, 'distanceMeters', 0, 50000000)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isOptionalString(data, 'ownerNote', 300)
+        && isOptionalString(data, 'reviewedBy', 180)
+        && isOptionalString(data, 'reviewedAt', 40)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwnerNotification(data) {
+      return data.keys().hasAll(['type', 'employeeId', 'employeeName', 'summary', 'isRead', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['type', 'employeeId', 'employeeName', 'employeeCode', 'summary', 'distanceMeters', 'relatedId', 'isRead', 'createdBy', 'createdAt'])
+        && data.type in ['check_in', 'check_out', 'correction_request']
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && isOptionalString(data, 'employeeCode', 40)
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 240
+        && isOptionalNumber(data, 'distanceMeters', 0, 50000000)
+        && isOptionalString(data, 'relatedId', 128)
+        && data.isRead is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminLoginLog(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'method', 'status', 'path', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'method', 'status', 'path', 'userAgentSummary', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.method in ['google', 'email_password']
+        && data.status in ['success', 'unauthorized_attempt']
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 120
+        && isOptionalString(data, 'userAgentSummary', 180)
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Admin Login Audit Logs (Immutable, Admin Read Only) ----------
+    match /adminLoginLogs/{logId} {
+      allow get: if isPlatformAdmin() && isValidId(logId);
+      allow list: if isPlatformAdmin();
+      allow create: if isVerified() && isValidId(logId) && isValidAdminLoginLog(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && (incoming().status == 'unauthorized_attempt' || isPlatformAdmin());
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ---------- Org Codes Lookup (non-PII, get only) ----------
+    match /orgCodes/{codeKey} {
+      allow get: if isVerified() && isValidId(codeKey);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(codeKey) && isValidOrgCode(incoming())
+        && incoming().updatedAt == request.time
+        && codeKey == incoming().code.lower()
+        && (
+          isOrgWriter(incoming().orgId)
+          || isPlatformAdmin()
+          || (
+            existsAfter(/databases/$(database)/documents/organizations/$(incoming().orgId))
+            && getAfter(/databases/$(database)/documents/organizations/$(incoming().orgId)).data.ownerId == request.auth.uid
+          )
+        );
+      allow update: if isVerified() && isValidId(codeKey) && isValidOrgCode(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().orgId == existing().orgId
+        && codeKey == incoming().code.lower()
+        && (isOrgWriter(existing().orgId) || isPlatformAdmin());
+      allow delete: if isVerified() && isValidId(codeKey)
+        && (isOrgOwner(existing().orgId) || isPlatformAdmin());
+    }
+
+    // ---------- User Profiles (PII Isolated) ----------
+    match /userProfiles/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isPlatformAdmin());
+      allow list: if isPlatformAdmin();
+      allow create: if isVerified() && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().role == 'none'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming()) && (
+        (
+          request.auth.uid == userId
+          && incoming().uid == existing().uid
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'notificationsEnabled', 'updatedAt'])
+            || (
+              existing().role == 'none'
+              && incoming().role in ['owner', 'employee']
+              && incoming().organizationId is string
+              && incoming().organizationId.size() >= 1
+              && existsAfter(/databases/$(database)/documents/organizations/$(incoming().organizationId)/members/$(request.auth.uid))
+              && getAfter(/databases/$(database)/documents/organizations/$(incoming().organizationId)/members/$(request.auth.uid)).data.role == incoming().role
+              && incoming().diff(existing()).affectedKeys().hasOnly(['organizationId', 'role', 'displayName', 'updatedAt'])
+            )
+          )
+        )
+        || (isPlatformAdmin() && incoming().updatedAt == request.time)
+      );
+      allow delete: if false;
+    }
+
+    // ---------- SaaS Subscription Plans ----------
+    match /plans/{planId} {
+      allow get: if isValidId(planId) && (resource.data.isActive == true || isPlatformAdmin());
+      allow list: if resource.data.isActive == true || isPlatformAdmin();
+      allow create: if isPlatformAdmin() && isValidId(planId) && isValidPlan(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isPlatformAdmin() && isValidId(planId) && isValidPlan(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'priceMonthly', 'currency', 'maxEmployees', 'maxDevices', 'durationDays', 'description', 'isActive', 'updatedAt']);
+      allow delete: if isPlatformAdmin() && isValidId(planId);
+    }
+
+    // ---------- Organizations (Multi-tenant Root) ----------
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && (isOrgMember(orgId) || isPlatformAdmin());
+      allow list: if isPlatformAdmin() || (isVerified() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerified() && isValidId(orgId) && isValidOrganization(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email
+        && incoming().subscriptionStatus in ['pending', 'trial']
+        && incoming().maxEmployees <= 25
+        && incoming().maxDevices <= 5
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid));
+      allow update: if isValidId(orgId) && isValidOrganization(incoming()) && (
+        (
+          isOrgOwner(orgId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'industry', 'contactPhone', 'timezone', 'updatedAt'])
+        )
+        || (
+          isPlatformAdmin()
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'industry', 'contactPhone', 'timezone', 'planId', 'planName', 'maxEmployees', 'maxDevices', 'subscriptionStatus', 'subscriptionEndsAt', 'updatedAt'])
+        )
+      );
+      allow delete: if isPlatformAdmin() && isValidId(orgId);
+
+      // ---------- Members (Master Gate) ----------
+      match /members/{memberId} {
+        allow get: if isValidId(orgId) && isValidId(memberId) && (
+          (isVerified() && request.auth.uid == memberId)
+          || isOrgMember(orgId)
+          || isPlatformAdmin()
+        );
+        allow list: if isValidId(orgId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow create: if isVerified() && isValidId(orgId) && isValidId(memberId) && isValidOrgMember(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (
+              memberId == request.auth.uid
+              && incoming().userId == request.auth.uid
+              && incoming().email == request.auth.token.email
+              && incoming().role == 'owner'
+              && incoming().status == 'active'
+              && existsAfter(/databases/$(database)/documents/organizations/$(orgId))
+              && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid
+            )
+            || (
+              memberId == request.auth.uid
+              && incoming().userId == request.auth.uid
+              && incoming().email == request.auth.token.email
+              && incoming().role == 'employee'
+              && incoming().status == 'active'
+              && incoming().employeeId is string
+              && incoming().employeeId.size() >= 1
+              && exists(/databases/$(database)/documents/organizations/$(orgId)/employeeInvites/$(emailToKey(request.auth.token.email)))
+              && get(/databases/$(database)/documents/organizations/$(orgId)/employeeInvites/$(emailToKey(request.auth.token.email))).data.status == 'active'
+              && get(/databases/$(database)/documents/organizations/$(orgId)/employeeInvites/$(emailToKey(request.auth.token.email))).data.email.lower() == request.auth.token.email.lower()
+              && get(/databases/$(database)/documents/organizations/$(orgId)/employeeInvites/$(emailToKey(request.auth.token.email))).data.employeeId == incoming().employeeId
+            )
+            || isPlatformAdmin()
+          );
+        allow update: if isPlatformAdmin() && isValidId(orgId) && isValidId(memberId) && isValidOrgMember(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'displayName', 'employeeId', 'employeeCode', 'updatedAt']);
+        allow delete: if (isPlatformAdmin() || isOrgOwner(orgId)) && isValidId(orgId) && isValidId(memberId);
+      }
+
+      // ---------- Departments ----------
+      match /departments/{deptId} {
+        allow get: if isValidId(orgId) && isValidId(deptId) && (isOrgMember(orgId) || isPlatformAdmin());
+        allow list: if isValidId(orgId) && (isOrgMember(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(deptId) && isValidDepartment(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(deptId) && isValidDepartment(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'managerName', 'description', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(deptId) && (isOrgWriter(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Shifts ----------
+      match /shifts/{shiftId} {
+        allow get: if isValidId(orgId) && isValidId(shiftId) && (isOrgMember(orgId) || isPlatformAdmin());
+        allow list: if isValidId(orgId) && (isOrgMember(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(shiftId) && isValidShift(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(shiftId) && isValidShift(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mode', 'period1Start', 'period1End', 'period2Start', 'period2End', 'crossesMidnight', 'graceMinutes', 'earlyLeaveToleranceMinutes', 'overtimeAfterMinutes', 'deductGraceFromLate', 'dedupeMinutes', 'workDays', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(shiftId) && (isOrgWriter(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Employees ----------
+      match /employees/{empId} {
+        allow get: if isValidId(orgId) && isValidId(empId) && (
+          isOrgStaff(orgId)
+          || isPlatformAdmin()
+          || (isOrgEmployee(orgId) && empId == getMemberEmployeeId(orgId))
+        );
+        allow list: if isValidId(orgId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(empId) && isValidEmployee(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(empId) && isValidEmployee(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['employeeCode', 'deviceUserId', 'fullName', 'departmentId', 'shiftId', 'geofenceId', 'jobTitle', 'phone', 'email', 'hireDate', 'status', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(empId) && (isOrgWriter(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Employee Invites (Zero-Trust Onboarding Allowlist) ----------
+      match /employeeInvites/{inviteId} {
+        allow get: if isVerified() && isValidId(orgId) && isValidId(inviteId) && (
+          isOrgWriter(orgId)
+          || isPlatformAdmin()
+          || (resource.data.email.lower() == request.auth.token.email.lower())
+        );
+        allow list: if isValidId(orgId) && (isOrgWriter(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(inviteId) && isValidEmployeeInvite(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().orgId == orgId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(inviteId) && isValidEmployeeInvite(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().orgId == existing().orgId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['employeeId', 'employeeCode', 'fullName', 'email', 'status', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(inviteId) && (isOrgWriter(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Geofence Locations ----------
+      match /geofences/{geofenceId} {
+        allow get: if isValidId(orgId) && isValidId(geofenceId) && (isOrgMember(orgId) || isPlatformAdmin());
+        allow list: if isValidId(orgId) && (isOrgMember(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(geofenceId) && isValidGeofence(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(geofenceId) && isValidGeofence(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'latitude', 'longitude', 'radiusMeters', 'addressNote', 'isActive', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(geofenceId) && (isOrgWriter(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Attendance Punches ----------
+      match /attendancePunches/{punchId} {
+        allow get: if isValidId(orgId) && isValidId(punchId) && (
+          isOrgStaff(orgId)
+          || isPlatformAdmin()
+          || (isOrgEmployee(orgId) && resource.data.employeeId == getMemberEmployeeId(orgId))
+        );
+        allow list: if isValidId(orgId) && (
+          isOrgStaff(orgId)
+          || isPlatformAdmin()
+          || (isOrgEmployee(orgId) && resource.data.employeeId == getMemberEmployeeId(orgId))
+        );
+        allow create: if isValidId(orgId) && isValidId(punchId) && isValidAttendancePunch(incoming())
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            isOrgWriter(orgId)
+            || isPlatformAdmin()
+            || (
+              isOrgEmployee(orgId)
+              && incoming().employeeId == getMemberEmployeeId(orgId)
+              && incoming().source == 'mobile_gps'
+              && incoming().punchType in ['check_in', 'check_out']
+            )
+          );
+        allow update: if false;
+        allow delete: if isValidId(orgId) && isValidId(punchId) && (isOrgOwner(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Attendance Records ----------
+      match /attendanceRecords/{recordId} {
+        allow get: if isValidId(orgId) && isValidId(recordId) && (
+          isOrgStaff(orgId)
+          || isPlatformAdmin()
+          || (isOrgEmployee(orgId) && resource.data.employeeId == getMemberEmployeeId(orgId))
+        );
+        allow list: if isValidId(orgId) && (
+          isOrgStaff(orgId)
+          || isPlatformAdmin()
+          || (isOrgEmployee(orgId) && resource.data.employeeId == getMemberEmployeeId(orgId))
+        );
+        allow create: if isValidId(orgId) && isValidId(recordId) && isValidAttendanceRecord(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            isOrgWriter(orgId)
+            || isPlatformAdmin()
+            || (
+              isOrgEmployee(orgId)
+              && incoming().employeeId == getMemberEmployeeId(orgId)
+              && incoming().isCorrected == false
+            )
+          );
+        allow update: if isValidId(orgId) && isValidId(recordId) && isValidAttendanceRecord(incoming())
+          && incoming().employeeId == existing().employeeId
+          && incoming().workDate == existing().workDate
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              (isOrgWriter(orgId) || isPlatformAdmin())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['employeeName', 'employeeCode', 'departmentId', 'shiftId', 'shiftName', 'isOvernight', 'period1In', 'period1Out', 'period2In', 'period2Out', 'scheduledMinutes', 'workedMinutes', 'lateMinutes', 'earlyLeaveMinutes', 'overtimeMinutes', 'status', 'isCorrected', 'correctionReason', 'correctedBy', 'updatedAt'])
+            )
+            || (
+              isOrgEmployee(orgId)
+              && existing().employeeId == getMemberEmployeeId(orgId)
+              && existing().isCorrected == false
+              && incoming().isCorrected == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['employeeName', 'employeeCode', 'departmentId', 'shiftId', 'shiftName', 'isOvernight', 'period1In', 'period1Out', 'period2In', 'period2Out', 'scheduledMinutes', 'workedMinutes', 'lateMinutes', 'earlyLeaveMinutes', 'overtimeMinutes', 'status', 'isCorrected', 'correctionReason', 'correctedBy', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(recordId) && (isOrgOwner(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Punch Correction Requests ----------
+      match /correctionRequests/{requestId} {
+        allow get: if isValidId(orgId) && isValidId(requestId) && (
+          isOrgStaff(orgId)
+          || isPlatformAdmin()
+          || (isOrgEmployee(orgId) && resource.data.employeeId == getMemberEmployeeId(orgId))
+        );
+        allow list: if isValidId(orgId) && (
+          isOrgStaff(orgId)
+          || isPlatformAdmin()
+          || (isOrgEmployee(orgId) && resource.data.employeeId == getMemberEmployeeId(orgId))
+        );
+        allow create: if isValidId(orgId) && isValidId(requestId) && isValidCorrectionRequest(incoming())
+          && isOrgEmployee(orgId)
+          && incoming().employeeId == getMemberEmployeeId(orgId)
+          && incoming().status == 'pending'
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(requestId) && isValidCorrectionRequest(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && existing().status == 'pending'
+          && incoming().status in ['approved', 'rejected']
+          && incoming().employeeId == existing().employeeId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ownerNote', 'reviewedBy', 'reviewedAt', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(requestId) && (isOrgOwner(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Real-Time Owner Notifications ----------
+      match /ownerNotifications/{notifId} {
+        allow get: if isValidId(orgId) && isValidId(notifId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow list: if isValidId(orgId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(notifId) && isValidOwnerNotification(incoming())
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (
+              isOrgEmployee(orgId)
+              && incoming().employeeId == getMemberEmployeeId(orgId)
+              && incoming().isRead == false
+            )
+            || isOrgWriter(orgId)
+            || isPlatformAdmin()
+          );
+        allow update: if isValidId(orgId) && isValidId(notifId)
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isValidId(orgId) && isValidId(notifId) && (isOrgWriter(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- Biometric Devices ----------
+      match /devices/{deviceId} {
+        allow get: if isValidId(orgId) && isValidId(deviceId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow list: if isValidId(orgId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(deviceId) && isValidDevice(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(deviceId) && isValidDevice(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'brand', 'model', 'serialNumber', 'ipAddress', 'port', 'location', 'protocol', 'integrationStatus', 'lastSyncAt', 'lastSyncSource', 'notes', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(deviceId) && (isOrgWriter(orgId) || isPlatformAdmin());
+      }
+
+      // ---------- ZKTeco Import Batches ----------
+      match /importBatches/{batchId} {
+        allow get: if isValidId(orgId) && isValidId(batchId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow list: if isValidId(orgId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(batchId) && isValidImportBatch(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().importedBy == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isPlatformAdmin() && isValidId(orgId) && isValidId(batchId);
+      }
+
+      // ---------- Audit Logs (Immutable) ----------
+      match /auditLogs/{logId} {
+        allow get: if isValidId(orgId) && isValidId(logId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow list: if isValidId(orgId) && (isOrgStaff(orgId) || isPlatformAdmin());
+        allow create: if isValidId(orgId) && isValidId(logId) && isValidAuditLog(incoming())
+          && (isOrgWriter(orgId) || isPlatformAdmin())
+          && incoming().performedBy == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

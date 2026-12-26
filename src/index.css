@@ -1,0 +1,518 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cairo", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-navy-950: #071529;
+  --color-navy-900: #0B1F3A;
+  --color-navy-800: #112C52;
+  --color-navy-700: #1A3D6E;
+  --color-emerald-brand: #059669;
+  --color-emerald-bright: #10B981;
+}
+
+:root {
+  color-scheme: light;
+  /* Light mode — soft cool pearl canvas matching video */
+  --bg-canvas: #f4f5fa;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f8f9fd;
+  --bg-subtle: #eceef6;
+  --bg-input: #ffffff;
+  --border-hairline: #e2e5f0;
+  --border-strong: #cdd2e2;
+  --text-primary: #101424;
+  --text-secondary: #50566e;
+  --text-muted: #7c839d;
+
+  /* Default accent: Violet (matches video signature accent) */
+  --accent: #6d5dfc;
+  --accent-hover: #5a4ae6;
+  --accent-soft: rgba(109, 93, 252, 0.11);
+  --accent-border: rgba(109, 93, 252, 0.28);
+  --accent-contrast: #ffffff;
+  --accent-text: #5645e0;
+
+  /* Default UI style: Rounded (matches video) */
+  --radius-card: 22px;
+  --radius-btn: 14px;
+  --radius-input: 14px;
+  --radius-sm: 10px;
+}
+
+.dark {
+  color-scheme: dark;
+  /* Dark mode — sleek obsidian slate matching video frames 00:03–00:19 */
+  --bg-canvas: #0c0e16;
+  --bg-surface: #141724;
+  --bg-surface-hover: #1b1f30;
+  --bg-subtle: #1c2032;
+  --bg-input: #10131f;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #f4f5fa;
+  --text-secondary: #a6aec8;
+  --text-muted: #727a96;
+  --accent-soft: rgba(124, 109, 255, 0.16);
+  --accent-border: rgba(124, 109, 255, 0.36);
+  --accent-text: #a79bff;
+}
+
+/* Accent Swatches (6 options matching video) */
+:root[data-accent="violet"] {
+  --accent: #6d5dfc;
+  --accent-hover: #5a4ae6;
+  --accent-soft: rgba(109, 93, 252, 0.12);
+  --accent-border: rgba(109, 93, 252, 0.3);
+  --accent-text: #5645e0;
+}
+.dark[data-accent="violet"] {
+  --accent: #7c6dff;
+  --accent-hover: #6c5cf5;
+  --accent-soft: rgba(124, 109, 255, 0.18);
+  --accent-border: rgba(124, 109, 255, 0.38);
+  --accent-text: #a99fff;
+}
+
+:root[data-accent="ocean"] {
+  --accent: #2f7cf6;
+  --accent-hover: #1e6ae2;
+  --accent-soft: rgba(47, 124, 246, 0.12);
+  --accent-border: rgba(47, 124, 246, 0.3);
+  --accent-text: #1d64d4;
+}
+.dark[data-accent="ocean"] {
+  --accent: #4c92ff;
+  --accent-hover: #3682f8;
+  --accent-soft: rgba(76, 146, 255, 0.18);
+  --accent-border: rgba(76, 146, 255, 0.38);
+  --accent-text: #85b5ff;
+}
+
+:root[data-accent="cyan"] {
+  --accent: #0891b2;
+  --accent-hover: #0e7490;
+  --accent-soft: rgba(8, 145, 178, 0.12);
+  --accent-border: rgba(8, 145, 178, 0.3);
+  --accent-text: #0e7490;
+}
+.dark[data-accent="cyan"] {
+  --accent: #14b8d4;
+  --accent-hover: #0ea5be;
+  --accent-soft: rgba(20, 184, 212, 0.18);
+  --accent-border: rgba(20, 184, 212, 0.38);
+  --accent-text: #67e8f9;
+}
+
+:root[data-accent="emerald"] {
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-soft: rgba(5, 150, 105, 0.12);
+  --accent-border: rgba(5, 150, 105, 0.3);
+  --accent-text: #047857;
+}
+.dark[data-accent="emerald"] {
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.18);
+  --accent-border: rgba(16, 185, 129, 0.38);
+  --accent-text: #6ee7b7;
+}
+
+:root[data-accent="rose"] {
+  --accent: #e11d74;
+  --accent-hover: #be185d;
+  --accent-soft: rgba(225, 29, 116, 0.12);
+  --accent-border: rgba(225, 29, 116, 0.3);
+  --accent-text: #be185d;
+}
+.dark[data-accent="rose"] {
+  --accent: #f43f8e;
+  --accent-hover: #e11d74;
+  --accent-soft: rgba(244, 63, 142, 0.18);
+  --accent-border: rgba(244, 63, 142, 0.38);
+  --accent-text: #f9a8d4;
+}
+
+:root[data-accent="amber"] {
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-soft: rgba(217, 119, 6, 0.12);
+  --accent-border: rgba(217, 119, 6, 0.3);
+  --accent-text: #b45309;
+}
+.dark[data-accent="amber"] {
+  --accent: #f59e0b;
+  --accent-hover: #d97706;
+  --accent-soft: rgba(245, 158, 11, 0.18);
+  --accent-border: rgba(245, 158, 11, 0.38);
+  --accent-text: #fcd34d;
+}
+
+/* Text Size Scales (4 options matching video Aa buttons) */
+:root[data-text-size="sm"] {
+  font-size: 14px;
+}
+:root[data-text-size="md"] {
+  font-size: 15px;
+}
+:root[data-text-size="lg"] {
+  font-size: 16.5px;
+}
+:root[data-text-size="xl"] {
+  font-size: 18px;
+}
+
+/* UI Corner Styles (3 options matching video Rounded / Soft / Crisp) */
+:root[data-ui-style="rounded"] {
+  --radius-card: 22px;
+  --radius-btn: 14px;
+  --radius-input: 14px;
+  --radius-sm: 10px;
+}
+:root[data-ui-style="soft"] {
+  --radius-card: 14px;
+  --radius-btn: 10px;
+  --radius-input: 10px;
+  --radius-sm: 8px;
+}
+:root[data-ui-style="crisp"] {
+  --radius-card: 6px;
+  --radius-btn: 5px;
+  --radius-input: 5px;
+  --radius-sm: 4px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    direction: rtl;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+    max-width: 100%;
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Mobile: hide bulky classic scrollbar completely while keeping smooth scrolling */
+  @media (max-width: 1023px) {
+    html,
+    body,
+    * {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+      width: 0px;
+      height: 0px;
+      display: none;
+      background: transparent;
+    }
+  }
+
+  /* Desktop: sleek ultra-thin transparent-track scrollbar matching Light/Dark theme */
+  @media (min-width: 1024px) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+
+    *::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background-color: var(--border-strong);
+      border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+      background-color: var(--text-muted);
+    }
+
+    *::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Semantic form defaults so every view harmonizes cleanly in dark & light modes */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    border-radius: var(--radius-input);
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+  }
+}
+
+/* Shared semantic surface primitives respecting Dark/Light + Accent + Radius tokens */
+.app-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  color: var(--text-primary);
+}
+
+.app-card-hover {
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.app-card-hover:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--accent-border);
+}
+
+.app-subtle {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-btn);
+  color: var(--text-primary);
+}
+
+.app-btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: var(--radius-btn);
+  transition: background-color 160ms ease, transform 120ms ease;
+}
+
+.app-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.app-btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-btn);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.app-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--accent-border);
+}
+
+.app-accent-soft {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+}
+
+.app-text-accent {
+  color: var(--accent-text);
+}
+
+.app-bg-accent {
+  background-color: var(--accent);
+}
+
+.app-border-accent {
+  border-color: var(--accent);
+}
+
+.app-heading {
+  color: var(--text-primary);
+  font-family: var(--font-display);
+}
+
+.app-text-secondary {
+  color: var(--text-secondary);
+}
+
+.app-text-muted {
+  color: var(--text-muted);
+}
+
+.app-divider {
+  border-color: var(--border-hairline);
+}
+
+.app-radius-card {
+  border-radius: var(--radius-card);
+}
+
+.app-radius-btn {
+  border-radius: var(--radius-btn);
+}
+
+/* Crisp native Arabic RTL PDF export via browser print */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0mm;
+  }
+
+  :root,
+  .dark,
+  html,
+  body {
+    color-scheme: light !important;
+    --bg-canvas: #ffffff !important;
+    --bg-surface: #ffffff !important;
+    --bg-subtle: #f1f5f9 !important;
+    --border-hairline: #cbd5e1 !important;
+    --border-strong: #94a3b8 !important;
+    --text-primary: #0f172a !important;
+    --text-secondary: #334155 !important;
+    --text-muted: #64748b !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-watermark {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    pointer-events: none !important;
+    z-index: 0 !important;
+  }
+
+  .print-content-layer {
+    position: relative !important;
+    z-index: 1 !important;
+    padding: 0 8mm !important;
+    margin: 0 !important;
+  }
+
+  .print-sheet {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+  }
+
+  .print-kpi-card {
+    background: rgba(248, 250, 252, 0.92) !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+    padding: 7px 10px !important;
+    break-inside: avoid !important;
+  }
+
+  .print-table {
+    width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+    font-size: 9.25px !important;
+  }
+
+  .print-table thead {
+    display: table-header-group !important;
+  }
+
+  .print-table tfoot {
+    display: table-row-group !important;
+  }
+
+  .print-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-table thead th {
+    background: #0B1F3A !important;
+    color: #ffffff !important;
+    border: 1px solid #0B1F3A !important;
+    padding: 5px 4px !important;
+    text-align: right !important;
+    font-weight: 700 !important;
+    white-space: normal !important;
+  }
+
+  .print-table tbody td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 4px 4px !important;
+    text-align: right !important;
+    color: #0f172a !important;
+  }
+
+  .print-table tbody tr:nth-child(even) td {
+    background: rgba(241, 245, 249, 0.65) !important;
+  }
+
+  .print-table tfoot td {
+    background: #e2e8f0 !important;
+    color: #0B1F3A !important;
+    border: 1px solid #94a3b8 !important;
+    padding: 5px 4px !important;
+    font-weight: 700 !important;
+    text-align: right !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
+
+.print-only,
+.print-watermark {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

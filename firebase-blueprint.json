@@ -1,0 +1,426 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile mapping a Firebase Auth user to an organization and role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["owner", "hr_admin", "viewer", "employee", "none"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "Plan": {
+      "title": "Plan",
+      "description": "SaaS subscription plan managed by the platform administrator.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "priceMonthly": { "type": "number" },
+        "currency": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "maxEmployees": { "type": "number" },
+        "maxDevices": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "description": { "type": "string", "maxLength": 300 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "priceMonthly", "currency", "maxEmployees", "maxDevices", "durationDays", "isActive", "createdAt", "updatedAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Tenant organization registered on the Basmah Tech attendance platform.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "industry": { "type": "string", "maxLength": 80 },
+        "timezone": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "planId": { "type": "string", "maxLength": 64 },
+        "planName": { "type": "string", "maxLength": 80 },
+        "maxEmployees": { "type": "number" },
+        "maxDevices": { "type": "number" },
+        "subscriptionStatus": { "type": "string", "enum": ["pending", "trial", "active", "expired", "suspended"] },
+        "subscriptionEndsAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "timezone", "ownerId", "ownerEmail", "planId", "planName", "maxEmployees", "maxDevices", "subscriptionStatus", "subscriptionEndsAt", "createdAt", "updatedAt"]
+    },
+    "OrgMember": {
+      "title": "OrgMember",
+      "description": "Membership document controlling role-based access to an organization.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "hr_admin", "viewer", "employee"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "employeeCode": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Company department grouping employees.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "managerName": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "createdAt", "updatedAt"]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "Attendance schedule supporting single/split periods, overnight night shifts, grace period, and overtime rules.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "mode": { "type": "string", "enum": ["single", "split"] },
+        "period1Start": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "period1End": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "period2Start": { "type": "string", "maxLength": 5 },
+        "period2End": { "type": "string", "maxLength": 5 },
+        "crossesMidnight": { "type": "boolean" },
+        "graceMinutes": { "type": "number" },
+        "earlyLeaveToleranceMinutes": { "type": "number" },
+        "overtimeAfterMinutes": { "type": "number" },
+        "deductGraceFromLate": { "type": "boolean" },
+        "dedupeMinutes": { "type": "number" },
+        "workDays": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "mode", "period1Start", "period1End", "crossesMidnight", "graceMinutes", "earlyLeaveToleranceMinutes", "overtimeAfterMinutes", "deductGraceFromLate", "dedupeMinutes", "workDays", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Employee record mapped to a department, shift, and optional ZKTeco device user ID.",
+      "type": "object",
+      "properties": {
+        "employeeCode": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceUserId": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "departmentId": { "type": "string", "maxLength": 128 },
+        "shiftId": { "type": "string", "maxLength": 128 },
+        "geofenceId": { "type": "string", "maxLength": 128 },
+        "jobTitle": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 180 },
+        "hireDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeCode", "fullName", "departmentId", "shiftId", "status", "createdAt", "updatedAt"]
+    },
+    "AttendancePunch": {
+      "title": "AttendancePunch",
+      "description": "Deduplicated biometric or manual attendance punch event.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "deviceUserId": { "type": "string", "maxLength": 40 },
+        "localDateTime": { "type": "string", "minLength": 16, "maxLength": 19 },
+        "localDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "punchTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$" },
+        "punchType": { "type": "string", "enum": ["check_in", "check_out", "auto"] },
+        "source": { "type": "string", "enum": ["zkteco_import", "manual", "correction", "mobile_gps"] },
+        "deviceSerial": { "type": "string", "maxLength": 80 },
+        "importBatchId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 250 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "distanceMeters": { "type": "number" },
+        "geofenceName": { "type": "string", "maxLength": 100 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeId", "employeeCode", "localDateTime", "localDate", "punchTime", "punchType", "source", "createdBy", "createdAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Computed daily attendance record with minute-level precision.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "employeeCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "departmentId": { "type": "string", "maxLength": 128 },
+        "shiftId": { "type": "string", "maxLength": 128 },
+        "shiftName": { "type": "string", "maxLength": 100 },
+        "workDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "isOvernight": { "type": "boolean" },
+        "period1In": { "type": "string", "maxLength": 24 },
+        "period1Out": { "type": "string", "maxLength": 24 },
+        "period2In": { "type": "string", "maxLength": 24 },
+        "period2Out": { "type": "string", "maxLength": 24 },
+        "scheduledMinutes": { "type": "number" },
+        "workedMinutes": { "type": "number" },
+        "lateMinutes": { "type": "number" },
+        "earlyLeaveMinutes": { "type": "number" },
+        "overtimeMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["present", "late", "absent", "incomplete", "off_day", "corrected"] },
+        "isCorrected": { "type": "boolean" },
+        "correctionReason": { "type": "string", "maxLength": 300 },
+        "correctedBy": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeId", "employeeName", "employeeCode", "departmentId", "shiftId", "workDate", "isOvernight", "scheduledMinutes", "workedMinutes", "lateMinutes", "earlyLeaveMinutes", "overtimeMinutes", "status", "isCorrected", "createdAt", "updatedAt"]
+    },
+    "Device": {
+      "title": "Device",
+      "description": "Biometric device registry with honest integration status and sync tracking.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "brand": { "type": "string", "maxLength": 60 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "serialNumber": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ipAddress": { "type": "string", "maxLength": 80 },
+        "port": { "type": "number" },
+        "location": { "type": "string", "maxLength": 120 },
+        "protocol": { "type": "string", "enum": ["file_import_only", "zkteco_push_adms", "zkteco_tcp_bridge"] },
+        "integrationStatus": { "type": "string", "enum": ["file_import_only", "pending_hardware_test", "agent_required"] },
+        "lastSyncAt": { "type": "string", "maxLength": 40 },
+        "lastSyncSource": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "model", "serialNumber", "protocol", "integrationStatus", "createdAt", "updatedAt"]
+    },
+    "ImportBatch": {
+      "title": "ImportBatch",
+      "description": "Metadata log for each ZKTeco attendance file import.",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "totalRows": { "type": "number" },
+        "newCount": { "type": "number" },
+        "duplicateCount": { "type": "number" },
+        "unmatchedCount": { "type": "number" },
+        "errorCount": { "type": "number" },
+        "deviceSerial": { "type": "string", "maxLength": 80 },
+        "importedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileName", "totalRows", "newCount", "duplicateCount", "unmatchedCount", "errorCount", "importedBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit trail for manual record corrections and key administrative events.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "entityType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "performedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "performedByEmail": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "entityType", "entityId", "summary", "performedBy", "createdAt"]
+    },
+    "OrgCode": {
+      "title": "OrgCode",
+      "description": "Public non-PII lookup mapping lowercase organization code to orgId for employee sign-in.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "orgName", "code", "updatedAt"]
+    },
+    "EmployeeInvite": {
+      "title": "EmployeeInvite",
+      "description": "Zero-trust invitation authorizing a specific employee email to link with their employee record.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "employeeId", "employeeCode", "fullName", "email", "status", "createdAt", "updatedAt"]
+    },
+    "Geofence": {
+      "title": "Geofence",
+      "description": "GPS geofence location and allowed radius in meters defined by the organization owner.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "radiusMeters": { "type": "number" },
+        "addressNote": { "type": "string", "maxLength": 200 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "latitude", "longitude", "radiusMeters", "isActive", "createdAt", "updatedAt"]
+    },
+    "CorrectionRequest": {
+      "title": "CorrectionRequest",
+      "description": "Employee punch correction request (including offline submissions) awaiting owner approval.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "employeeCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "workDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "requestedTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "punchType": { "type": "string", "enum": ["check_in", "check_out"] },
+        "reason": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "isOfflineSubmission": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "distanceMeters": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "ownerNote": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 180 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeId", "employeeName", "employeeCode", "workDate", "requestedTime", "punchType", "reason", "isOfflineSubmission", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "OwnerNotification": {
+      "title": "OwnerNotification",
+      "description": "Real-time notification dispatched to the organization owner on employee check-in/out or correction request.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["check_in", "check_out", "correction_request"] },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "employeeCode": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "distanceMeters": { "type": "number" },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "employeeId", "employeeName", "summary", "isRead", "createdBy", "createdAt"]
+    },
+    "AdminLoginLog": {
+      "title": "AdminLoginLog",
+      "description": "Immutable audit log recording platform admin sign-ins and unauthorized access attempts to /admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "method": { "type": "string", "enum": ["google", "email_password"] },
+        "status": { "type": "string", "enum": ["success", "unauthorized_attempt"] },
+        "path": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userAgentSummary": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "method", "status", "path", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/userProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile linking auth UID to organizationId and role."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/Plan" },
+      "description": "SaaS subscription plans managed by the platform administrator."
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Tenant organization root document."
+    },
+    "/organizations/{orgId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/OrgMember" },
+      "description": "Organization member role records used as the Master Gate for subcollection access."
+    },
+    "/organizations/{orgId}/departments/{deptId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Departments belonging to the organization."
+    },
+    "/organizations/{orgId}/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Work shifts supporting single, split, and overnight schedules."
+    },
+    "/organizations/{orgId}/employees/{empId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employees registered under the organization."
+    },
+    "/organizations/{orgId}/attendancePunches/{punchId}": {
+      "schema": { "$ref": "#/entities/AttendancePunch" },
+      "description": "Deduplicated raw attendance punches."
+    },
+    "/organizations/{orgId}/attendanceRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Calculated daily attendance records per employee and shift date."
+    },
+    "/organizations/{orgId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/Device" },
+      "description": "Biometric device registry."
+    },
+    "/organizations/{orgId}/importBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/ImportBatch" },
+      "description": "ZKTeco file import audit batches."
+    },
+    "/organizations/{orgId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit log entries for record corrections."
+    },
+    "/orgCodes/{codeKey}": {
+      "schema": { "$ref": "#/entities/OrgCode" },
+      "description": "Non-PII lookup index mapping lowercase company code to organization ID."
+    },
+    "/organizations/{orgId}/employeeInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/EmployeeInvite" },
+      "description": "Employee email allowlist authorizing verified Google users to join as employee role."
+    },
+    "/organizations/{orgId}/geofences/{geofenceId}": {
+      "schema": { "$ref": "#/entities/Geofence" },
+      "description": "Authorized GPS geofence locations and radius in meters."
+    },
+    "/organizations/{orgId}/correctionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CorrectionRequest" },
+      "description": "Employee punch correction requests (online or queued offline) awaiting owner review."
+    },
+    "/organizations/{orgId}/ownerNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/OwnerNotification" },
+      "description": "Instant owner alerts for employee check-in, check-out, and correction requests."
+    },
+    "/adminLoginLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLoginLog" },
+      "description": "Immutable audit trail of platform administrator logins and unauthorized /admin attempts."
+    }
+  }
+}
